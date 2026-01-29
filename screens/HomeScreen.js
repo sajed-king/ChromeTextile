@@ -1,5 +1,6 @@
 import {
   ActivityIndicator,
+  Button,
   FlatList,
   KeyboardAvoidingView,
   Modal,
@@ -23,6 +24,7 @@ import { MaterialCommunityIcons, MaterialIcons } from "@expo/vector-icons";
 import DateComponent1 from "../components/DateComponent1";
 import FancyDropdown from "../components/FancyDropdown";
 import NetworkError from "../components/NetworkError";
+import { TouchableOpacity } from "react-native";
 
 export default function HomeScreen() {
   const navigation = useNavigation();
@@ -31,30 +33,38 @@ export default function HomeScreen() {
   const [total, setTotal] = useState(0);
   const [totalPoints, setTotalPoints] = useState(0);
   const [page, setPage] = useState(1); // current page
-  const [hasMore, setHasMore] = useState(true);
   const { token } = useContext(AuthContext);
   const { width } = useWindowDimensions();
   const [CustomerName, setCustomerName] = useState("");
   const [fromdate, setFromDate] = useState(null);
   const [todate, setToDate] = useState(null);
   const [billType, setBillType] = useState(null);
-  const [loadingNextPage, setLoadingNextPage] = useState(false);
-
+  const [currentPage, setCurrentPage] = useState(1);
+  const [pageSize] = useState(5);
   const [ispopup, setIsPopup] = useState(false);
   const [error, setError] = useState("");
+  const [totalPages, setTotalPages] = useState(1);
+  const flatListRef = useRef(null);
+
+  const getCurrentPageData = () => {
+    const startIndex = (currentPage - 1) * pageSize;
+    const endIndex = startIndex + pageSize;
+    return bills.slice(startIndex, endIndex);
+  };
+
+  const currentData = getCurrentPageData();
 
   async function handleSearch(pageNumber = 1) {
     if (isLoading) return; // prevent duplicate calls
 
     setIsLoading(true);
-    setPage((prev) => prev + 1);
 
     const formattedFromDate = fromdate ? format(fromdate, "yyyy-MM-dd") : "";
     const formattedToDate = todate ? format(todate, "yyyy-MM-dd") : "";
 
     try {
       const res = await axios.get(
-        `https://api.chrometextile.com/api/Bills?from_date=${formattedFromDate ? formattedFromDate : "0001-01-01"}&to_date=${formattedFromDate ? formattedFromDate : "0001-01-01"}&pageNumber=${page}&pageSize=7&customerNumber=${CustomerName ? CustomerName : ""}&bill_type=${billType ? billType : ""}`,
+        `https://api.chrometextile.com/api/Bills?from_date=${formattedFromDate ? formattedFromDate : "0001-01-01"}&to_date=${formattedFromDate ? formattedFromDate : "0001-01-01"}&pageNumber=${currentPage}&pageSize=1000000&customerNumber=${CustomerName ? CustomerName : ""}&bill_type=${billType ? billType : ""}`,
         {
           headers: {
             Accept: "application/json",
@@ -62,19 +72,16 @@ export default function HomeScreen() {
           },
         },
       );
-
       const newBills = res.data.bills;
+      const totalPages = Math.ceil(newBills.length / pageSize);
 
-      if (pageNumber === 1) {
-        setBills(newBills); // reset for first page
-      } else {
-        setBills((prev) => [...prev, ...newBills]); // append next pages
-      }
-
+      setBills(newBills);
       setTotal(res.data.total);
       setTotalPoints(res.data.total_points);
 
-      setHasMore(newBills.length > 0); // stop if no more data
+      const pages = Math.ceil(newBills.length / pageSize);
+      setTotalPages(pages);
+      scrollToTop();
     } catch (err) {
       console.log(err);
       setError(err);
@@ -83,12 +90,24 @@ export default function HomeScreen() {
     }
   }
 
+  const goToPreviousPage = () => {
+    if (currentPage > 1) {
+      setCurrentPage(currentPage - 1);
+    }
+  };
+  const goToNextPage = () => {
+    if (currentPage < totalPages) {
+      setCurrentPage(currentPage + 1);
+    }
+  };
+
   function handleCancel() {
     setToDate(null);
     setFromDate(null);
     setCustomerName("");
     setBillType(null);
     handleSearch();
+    setCurrentPage(1);
   }
 
   const styles = createStyles(width);
@@ -104,6 +123,12 @@ export default function HomeScreen() {
       }).start();
     }, []),
   );
+  useEffect(() => {
+    flatListRef.current?.scrollToOffset({
+      offset: 0,
+      animated: true,
+    });
+  }, [currentPage]);
 
   useEffect(() => {
     if (!token) return;
@@ -176,8 +201,8 @@ export default function HomeScreen() {
 
         <View style={{ flex: 1, width: "100%", justifyContent: "center" }}>
           <FlatList
-            data={bills}
-            onEndReachedThreshold={0.1}
+            data={currentData}
+            ref={flatListRef}
             keyExtractor={(item) => item.bill_id.toString()}
             // onEndReached={() => {
             //   if (hasMore && !isLoading) {
@@ -241,10 +266,40 @@ export default function HomeScreen() {
                 </Animated.View>
               </Pressable>
             )}
-            ListFooterComponent={
-              <Text onPress={handleSearch}>Loading more...</Text>
-            }
             contentContainerStyle={{ width: "100%" }}
+            ListFooterComponent={
+              <View style={styles.pagination}>
+                <Pressable
+                  onPress={goToPreviousPage}
+                  disabled={currentPage === 1}
+                  style={({ pressed }) => [
+                    styles.pageBtn,
+                    currentPage === 1 && styles.pageBtnDisabled,
+                    pressed && styles.pageBtnPressed,
+                  ]}
+                >
+                  <Text style={styles.pageBtnText}>السابق</Text>
+                </Pressable>
+
+                <View style={styles.pageIndicator}>
+                  <Text style={styles.pageIndicatorText}>
+                    {currentPage} / {totalPages}
+                  </Text>
+                </View>
+
+                <Pressable
+                  onPress={goToNextPage}
+                  disabled={currentPage === totalPages}
+                  style={({ pressed }) => [
+                    styles.pageBtn,
+                    currentPage === totalPages && styles.pageBtnDisabled,
+                    pressed && styles.pageBtnPressed,
+                  ]}
+                >
+                  <Text style={styles.pageBtnText}>التالي</Text>
+                </Pressable>
+              </View>
+            }
             ListEmptyComponent={
               <Text style={{ textAlign: "center", marginTop: 20 }}>
                 لا يوجد نتيجة مطابقة
@@ -300,7 +355,13 @@ export default function HomeScreen() {
                 <FancyDropdown value={billType} setValue={setBillType} />
 
                 <View style={styles.modalButtons}>
-                  <Pressable style={styles.applyBtn} onPress={handleSearch}>
+                  <Pressable
+                    style={styles.applyBtn}
+                    onPress={() => {
+                      setCurrentPage(1);
+                      handleSearch();
+                    }}
+                  >
                     <Text style={{ color: "white" }}>تطبيق</Text>
                   </Pressable>
 
@@ -427,4 +488,50 @@ export const createStyles = (width) =>
     },
     cancelBtn: { paddingVertical: 10, paddingHorizontal: 25 },
     text: { textAlign: "right", margin: 6 },
+    pagination: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "center",
+      marginVertical: 20,
+      gap: 10,
+    },
+
+    pageBtn: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 6,
+      backgroundColor: "#350f95",
+      paddingVertical: 10,
+      paddingHorizontal: 16,
+      borderRadius: 14,
+      elevation: 3,
+    },
+
+    pageBtnText: {
+      color: "#fff",
+      fontSize: 15,
+      fontWeight: "600",
+    },
+
+    pageBtnPressed: {
+      opacity: 0.85,
+      transform: [{ scale: 0.97 }],
+    },
+
+    pageBtnDisabled: {
+      backgroundColor: "#bbb",
+    },
+
+    pageIndicator: {
+      backgroundColor: "#f3f3f3",
+      paddingVertical: 8,
+      paddingHorizontal: 14,
+      borderRadius: 12,
+    },
+
+    pageIndicatorText: {
+      fontSize: 14,
+      fontWeight: "600",
+      color: "#333",
+    },
   });
