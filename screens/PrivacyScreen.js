@@ -48,17 +48,20 @@ export default function PrivacyScreen() {
           headers: {
             Authorization: `Bearer ${token}`,
           },
-        }
+        },
       );
 
       if (res.status === 200) {
         setSuccess("تم تغيير كلمة السر بنجاح");
         setErrPassword("");
+        setPassword("");
+        setNewPassword("");
+        setConfirmPassword("");
       }
     } catch (error) {
       setErrPassword("كلمة السر غير صحيحة");
-
       setSuccess("");
+    } finally {
     }
 
     setTimeout(() => {

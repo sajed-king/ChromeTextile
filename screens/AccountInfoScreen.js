@@ -35,6 +35,7 @@ export default function AccountInfoScreen() {
   const [isLoading, setIsLoading] = useState(false);
   const [toast, setToast] = useState(false);
   const [error, setError] = useState("");
+  const [isLoadingButton, setIsLoadingButton] = useState(false);
   // const scrollRef = useRef(null);
 
   // const [items, setItems] = useState([
@@ -42,6 +43,7 @@ export default function AccountInfoScreen() {
   //   { label: "أنثى", value: "female" },
   // ]);
   function handleEdit() {
+    setIsLoadingButton(true);
     const formData = new FormData();
     formData.append("username", username);
 
@@ -62,11 +64,15 @@ export default function AccountInfoScreen() {
       })
       .then((response) => {
         console.log("Success:", response.data);
+
         setToast(true);
       })
       .catch((error) => {
         setError("لم يتم إدخال الصورة");
         console.error("Error:", error);
+      })
+      .finally(() => {
+        setIsLoadingButton(false);
       });
   }
 
@@ -105,7 +111,7 @@ export default function AccountInfoScreen() {
           console.log(res.data);
           setUserName(res.data.userName);
           setLocalImage(
-            `https://chrometextile.com/uploads/profiles/${res.data.profilePicture}`
+            `https://chrometextile.com/uploads/profiles/${res.data.profilePicture}`,
           );
           setIsLoading(false);
         } catch (e) {
@@ -115,7 +121,7 @@ export default function AccountInfoScreen() {
       fetchProfile();
     },
 
-    []
+    [],
   );
   if (isLoading) {
     return (
@@ -167,7 +173,11 @@ export default function AccountInfoScreen() {
               handleEdit();
             }}
           >
-            <Text style={styles.addText}>تعديل</Text>
+            {isLoadingButton ? (
+              <ActivityIndicator />
+            ) : (
+              <Text style={styles.addText}>تعديل</Text>
+            )}
           </Pressable>
         </LinearGradient>
       </View>

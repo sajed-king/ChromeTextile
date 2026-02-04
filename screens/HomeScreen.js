@@ -43,6 +43,8 @@ export default function HomeScreen() {
   const [pageSize] = useState(5);
   const [ispopup, setIsPopup] = useState(false);
   const [error, setError] = useState("");
+  const [resetFilters, setResetFilters] = useState(false);
+
   const [totalPages, setTotalPages] = useState(1);
   const flatListRef = useRef(null);
 
@@ -54,17 +56,22 @@ export default function HomeScreen() {
 
   const currentData = getCurrentPageData();
 
-  async function handleSearch(pageNumber = 1) {
+  async function handleSearch(resetPage = false) {
     if (isLoading) return; // prevent duplicate calls
 
+    const pageToUse = resetPage ? 1 : currentPage;
+
     setIsLoading(true);
+    if (resetPage) {
+      setCurrentPage(1);
+    }
 
     const formattedFromDate = fromdate ? format(fromdate, "yyyy-MM-dd") : "";
     const formattedToDate = todate ? format(todate, "yyyy-MM-dd") : "";
 
     try {
       const res = await axios.get(
-        `https://api.chrometextile.com/api/Bills?from_date=${formattedFromDate ? formattedFromDate : "0001-01-01"}&to_date=${formattedFromDate ? formattedFromDate : "0001-01-01"}&pageNumber=${currentPage}&pageSize=1000000&customerNumber=${CustomerName ? CustomerName : ""}&bill_type=${billType ? billType : ""}`,
+        `https://api.chrometextile.com/api/Bills?from_date=${formattedFromDate ? formattedFromDate : "0001-01-01"}&to_date=${formattedToDate ? formattedToDate : "0001-01-01"}&pageNumber=${pageToUse}&pageSize=1000000&customer_name=${CustomerName ? CustomerName : ""}&bill_type=${billType ? billType : ""}`,
         {
           headers: {
             Accept: "application/json",
@@ -73,7 +80,6 @@ export default function HomeScreen() {
         },
       );
       const newBills = res.data.bills;
-      const totalPages = Math.ceil(newBills.length / pageSize);
 
       setBills(newBills);
       setTotal(res.data.total);
@@ -81,7 +87,6 @@ export default function HomeScreen() {
 
       const pages = Math.ceil(newBills.length / pageSize);
       setTotalPages(pages);
-      scrollToTop();
     } catch (err) {
       console.log(err);
       setError(err);
@@ -97,7 +102,7 @@ export default function HomeScreen() {
   };
   const goToNextPage = () => {
     if (currentPage < totalPages) {
-      setCurrentPage(currentPage + 1);
+      setCurrentPage((currentPage) => currentPage + 1);
     }
   };
 
@@ -106,8 +111,6 @@ export default function HomeScreen() {
     setFromDate(null);
     setCustomerName("");
     setBillType(null);
-    handleSearch();
-    setCurrentPage(1);
   }
 
   const styles = createStyles(width);
@@ -132,8 +135,11 @@ export default function HomeScreen() {
 
   useEffect(() => {
     if (!token) return;
-    handleSearch();
-  }, [token]);
+    if (resetFilters || bills.length === 0) {
+      handleSearch(true);
+      setResetFilters(false);
+    }
+  }, [token, fromdate, todate, CustomerName, billType]);
 
   return (
     <View style={styles.container}>
@@ -346,7 +352,9 @@ export default function HomeScreen() {
                 <TextInput
                   placeholder="اسم الزبون"
                   value={CustomerName}
-                  onChangeText={(text) => setCustomerName(text)}
+                  onChangeText={(text) => {
+                    setCustomerName(text);
+                  }}
                   style={styles.input}
                   textAlign="right"
                 />
@@ -358,14 +366,19 @@ export default function HomeScreen() {
                   <Pressable
                     style={styles.applyBtn}
                     onPress={() => {
-                      setCurrentPage(1);
-                      handleSearch();
+                      handleSearch(true);
                     }}
                   >
                     <Text style={{ color: "white" }}>تطبيق</Text>
                   </Pressable>
 
-                  <Pressable style={styles.cancelBtn} onPress={handleCancel}>
+                  <Pressable
+                    style={styles.cancelBtn}
+                    onPress={() => {
+                      handleCancel();
+                      setResetFilters(true);
+                    }}
+                  >
                     <Text>مسح</Text>
                   </Pressable>
                 </View>

@@ -39,6 +39,8 @@ export default function Login() {
     } catch (err) {
       setToest(true);
       setIsLoading(false);
+    } finally {
+      setIsLoading(false);
     }
   }
 
